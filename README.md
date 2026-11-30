@@ -1,9 +1,9 @@
-# PAWSsion | PawPon 🐾
+# PAWPON🐾
 ### A Web-Based Pet Adoption and Welfare Platform with AI-Assisted Matchmaking and Analytics
 
 **Developed by Team Honeygold | Academic Year 2026–2027**
 
-PAWSsion (PawPon) is a web-based pet adoption and welfare management platform designed to strengthen the connection between prospective adopters and animal welfare organizations. It provides a centralized environment for managing pet adoption, coordinating donations, monitoring animal welfare, and facilitating communication between adopters and partner organizations.
+PAWPON is a web-based pet adoption and welfare management platform designed to strengthen the connection between prospective adopters and animal welfare organizations. It provides a centralized environment for managing pet adoption, coordinating donations, monitoring animal welfare, and facilitating communication between adopters and partner organizations.
 
 Beyond traditional pet listings, PawPon incorporates AI-assisted matchmaking to help recommend pets based on adopter preferences and pet characteristics. The platform also supports the adoption journey beyond approval through application tracking, interview coordination, and post-adoption welfare updates.
 
