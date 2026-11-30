@@ -26,89 +26,26 @@ The system is designed around three primary user roles:
 ### 1. AI-Assisted Pet Matchmaking
 Helps prospective adopters discover pets that align with their preferences and the characteristics of available animals.
 
-- Intelligent pet recommendations based on adopter preferences.
-- Semantic similarity analysis of pet descriptions and behavioral characteristics.
-- Matching based on behavioral compatibility, age, and sex preferences.
-- Personalized recommendations to support more informed adoption decisions.
-
 ### 2. Pet Adoption Management
 Provides an organized adoption process for both adopters and partner organizations.
-
-**For Adopters:**
-- Browse available pets and view detailed pet profiles.
-- Submit adoption applications.
-- Track application status and review application details.
-- Receive interview schedules and application notifications.
-- Request interview rescheduling when necessary.
-- Reapply when an application is declined, where permitted.
-
-**For Organizations:**
-- Add, edit, archive, and manage pet profiles.
-- Monitor available, pending, and adopted pets.
-- Review and evaluate adoption applications.
-- Approve or decline applications.
-- Schedule and manage adoption interviews.
-- Review applicant information and coordinate adoption decisions.
 
 ### 3. Donation Management
 Facilitates donation coordination between adopters, donors, and partner organizations.
 
-- Cash donation submissions and management.
-- In-kind donation submissions for items and supplies.
-- Upload donation receipts and supporting proof.
-- Organization-side donation verification.
-- Donation status tracking and rejection reasons.
-- Donation records for monitoring and management.
-
 ### 4. Post-Adoption Welfare Monitoring (Kamustahan)
 Supports continued communication between adopters and organizations after an animal has been adopted.
-
-- Submit post-adoption updates and pet photos.
-- Record health and behavioral observations.
-- Monitor pet wellness information through structured checklists.
-- Provide updates regarding appetite, activity, behavior, and general health.
-- Allow organizations to review submitted updates and provide responses.
-- Support follow-up recommendations and welfare consultations.
 
 ### 5. Analytics and Dashboard
 Provides role-specific dashboards and management insights.
 
-- Overview of platform activities and records.
-- Adoption and application monitoring.
-- Donation management summaries.
-- Organization and user activity monitoring.
-- Dashboard information relevant to each user role.
-
 ### 6. Notification and Communication
 Keeps users informed about relevant activities and changes throughout the platform.
-
-- Adoption application status updates.
-- Interview scheduling and rescheduling notifications.
-- Donation status notifications.
-- Pet welfare update notifications.
-- Account-related notifications.
-- Feedback and support updates.
 
 ### 7. Account and Organization Management
 Provides administrative tools for managing platform users and partner organizations.
 
-- Account registration and authentication.
-- User and organization profile management.
-- Organization registration and approval workflows.
-- Account status management.
-- Administrative activity logs.
-- Feedback and support management.
-- Dynamic user guides and platform settings.
-
 ### 8. Security and Validation
 Incorporates security-related measures and input validation throughout the application.
-
-- Login attempt monitoring and temporary account lockout.
-- Input validation and data sanitization.
-- Protected account and profile operations.
-- Session-based authentication and access control.
-- Administrative activity logging.
-- Security header configuration and related security improvements.
 
 ---
 
@@ -134,12 +71,12 @@ PAWSsion uses a multi-component architecture that separates the user interface, 
 
 **Application Flow:**
 
-1. **Frontend Layer** – Provides the interfaces for adopters, partner organizations, and administrators.
-2. **Backend Layer** – Handles application requests, authentication, business logic, and communication with the database.
-3. **Database Layer** – Stores account information, pet records, adoption applications, donations, notifications, and welfare updates.
-4. **Matchmaking Service** – Processes pet recommendation requests through a separate Python-based API.
-
-The matchmaking component communicates with the main application backend to process recommendation requests and return matching results.
+1. **Frontend** – Provides the interfaces for adopters, partner organizations, and administrators.
+2. **Backend** – Handles application requests, authentication, business logic, and communication with the database.
+3. **Database** – Stores account information, pet records, adoption applications, donations, notifications, and welfare updates.
+4. **Cloud Storage** - Uses Cloudinary to upload, store, and manage pet images and other supported image assets, with their corresponding URLs saved in the database.
+5. **Matchmaking Service** – Processes pet recommendation requests through a separate Python-based API.
+6. **Deployment** - Uses Railway to host and deploy the application's backend services.
 
 ---
 
@@ -169,7 +106,7 @@ Ensure that the following tools are installed:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/PAWSsion-Pet-Adoption-and-Welfare-System.git
+git clone https://github.com//PAWSsion-Pet-Adoption-and-Welfare-System.git
 ```
 
 Navigate into the project directory:
@@ -180,73 +117,15 @@ cd PAWSsion-Pet-Adoption-and-Welfare-System
 
 ### 2. Set Up the Database
 
-1. Open the XAMPP Control Panel.
-2. Start Apache and MySQL.
-3. Open phpMyAdmin.
-4. Create a database named `pawpon_db`.
-5. Import the database SQL file provided by the project team.
-6. Configure the application's database connection settings.
-
-**Note:** Use the database export corresponding to the current version of the application. Older database exports may not contain the required tables and columns.
-
 ### 3. Install Node.js Dependencies
-
-From the project root directory, run:
-
-```bash
-npm install
-```
-
-Make sure the required environment variables and application configurations are properly set before starting the backend.
 
 ### 4. Set Up the Python Matchmaking API
 
-Navigate to the Python API directory:
-
-```bash
-cd flask-api
-```
-
-Create a virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-Activate the virtual environment on Windows:
-
-```bash
-.venv\Scripts\activate
-```
-
-Install the required Python packages:
-
-```bash
-pip install -r requirements.txt
-```
-
 ### 5. Start the Matchmaking API
-
-While inside the `flask-api` directory, run:
-
-```bash
-python app.py
-```
-
-Keep this terminal running while using the matchmaking functionality.
 
 ### 6. Start the Main Application Backend
 
-Open another terminal, navigate to the project root directory, and execute:
-
-```bash
-node server.js
-```
-
 ### 7. Access the Application
-
-Open the local application URL configured by the project in your browser.
-
 **Important:** The database, backend, and matchmaking API must be configured and running correctly for their respective features to work.
 
 ---
