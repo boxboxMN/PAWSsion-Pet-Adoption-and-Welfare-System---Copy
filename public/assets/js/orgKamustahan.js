@@ -697,11 +697,21 @@ async function openUpdateModal(item) {
     } else {
         const hasActiveReturnRequest = Number(item.has_active_return_request) === 1;
 
+        const isAwaitingAdopterResponse = (item.return_request_status || '').toLowerCase() === 'awaiting adopter response';
+
         const canInitiateReturn = item.adoption_status === 'Adopted' &&  !hasActiveReturnRequest;
 
-
         modalActionContainer.innerHTML = `
-            ${canInitiateReturn ? `
+            ${isAwaitingAdopterResponse ? `
+                <button
+                    type="button"
+                    disabled
+                    style="background-color: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; cursor: default;"
+                    class="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2">
+                    <i class="fa-solid fa-clock"></i>
+                    Awaiting Adopter Response
+                </button>
+            ` : canInitiateReturn ? `
                 <button
                     type="button"
                     onclick="initiateOrganizationReturnRequest(${Number(item.update_id)})"
@@ -711,7 +721,7 @@ async function openUpdateModal(item) {
                     Initiate Pet Return
                 </button>
             ` : ''}
-
+        
             <button
                 type="button"
                 onclick="archiveUpdate(${Number(item.update_id)})"
