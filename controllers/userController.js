@@ -2082,6 +2082,7 @@ exports.getUserApplications = async (req, res) => {
                 pr.organization_response AS return_request_response,
                 pr.org_reject_proof AS return_request_rejection_proof,
                 pr.organization_received_photo AS organization_received_photo,
+                pr.organization_supporting_proof AS organization_supporting_proof,
                 pr.updated_at AS return_request_updated_at,
                 COALESCE(app.updated_at, app.created_at) AS created_at,
                 app.updated_at,

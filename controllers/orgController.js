@@ -3228,6 +3228,13 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
         });
     }
 
+    if (!req.file) {
+        return res.status(400).json({
+            success: false,
+            message: "Please upload supporting proof."
+        });
+    }
+
     if (!Number.isSafeInteger(updateId) || updateId <= 0) {
         return res.status(400).json({
             success: false,
@@ -3247,7 +3254,6 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
     try {
         await connection.beginTransaction();
 
-        // Identify the organization using the logged-in account.
         const [orgRows] = await connection.query(
             `SELECT organization_id
              FROM organizations
@@ -3258,7 +3264,6 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
 
         if (!orgRows.length) {
             await connection.rollback();
-
             return res.status(404).json({
                 success: false,
                 message: "Organization not found."
@@ -3267,7 +3272,6 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
 
         const organizationId = orgRows[0].organization_id;
 
-        // Find the Kamustahan update and its matching adoption application.
         const [rows] = await connection.query(
             `SELECT
                 k.update_id,
@@ -3301,7 +3305,6 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
 
         if (!rows.length) {
             await connection.rollback();
-
             return res.status(404).json({
                 success: false,
                 message: "Kamustahan update or matching adoption application not found."
@@ -3312,7 +3315,6 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
 
         if (!["Approved", "Received"].includes(record.application_status)) {
             await connection.rollback();
-
             return res.status(400).json({
                 success: false,
                 message: "Only approved or received adoptions can have a return request."
@@ -3321,14 +3323,12 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
 
         if (record.adoption_status !== "Adopted") {
             await connection.rollback();
-
             return res.status(400).json({
                 success: false,
                 message: "This pet is not currently marked as Adopted."
             });
         }
 
-        // Check if a return request already exists for this application.
         const [existing] = await connection.query(
             `SELECT return_request_id, status
              FROM pet_return_requests
@@ -3344,7 +3344,6 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
             ["Pending", "Approved", "Returned"].includes(existingRequest.status)
         ) {
             await connection.rollback();
-
             return res.status(409).json({
                 success: false,
                 message: "A return request is already pending, approved, or completed."
@@ -3353,15 +3352,24 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
 
         if (existingRequest && existingRequest.status !== "Rejected") {
             await connection.rollback();
-
             return res.status(409).json({
                 success: false,
                 message: "This return request cannot be resubmitted."
             });
         }
 
+        // Upload the organization's supporting proof to Cloudinary.
+        const organizationSupportingProof = await uploadToCloudinary(
+            req.file,
+            "pawpon/pet-proof"
+        );
+
+        if (!organizationSupportingProof) {
+            throw new Error("Supporting proof upload failed.");
+        }
+
         if (existingRequest) {
-            // Archive the previous rejected request.
+            // Archive the previous rejected request, including its proof.
             const [archiveResult] = await connection.query(
                 `INSERT INTO pet_return_history (
                     return_request_id,
@@ -3378,7 +3386,8 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                     updated_at,
                     adopter_return_photo,
                     organization_received_photo,
-                    org_reject_proof
+                    org_reject_proof,
+                    organization_supporting_proof
                 )
                 SELECT
                     return_request_id,
@@ -3395,7 +3404,8 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                     updated_at,
                     adopter_return_photo,
                     organization_received_photo,
-                    org_reject_proof
+                    org_reject_proof,
+                    organization_supporting_proof
                 FROM pet_return_requests
                 WHERE return_request_id = ?
                   AND application_id = ?
@@ -3410,7 +3420,7 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                 throw new Error("Failed to archive the previous return request.");
             }
 
-            // Reuse the existing request ID.
+            // Reuse the existing request ID with the new proof.
             const [updateResult] = await connection.query(
                 `UPDATE pet_return_requests
                  SET
@@ -3421,6 +3431,7 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                     kamustahan_update_id = ?,
                     organization_response = NULL,
                     org_reject_proof = NULL,
+                    organization_supporting_proof = ?,
                     organization_received_photo = NULL,
                     created_at = NOW(),
                     updated_at = NOW()
@@ -3430,6 +3441,7 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                 [
                     reason,
                     updateId,
+                    organizationSupportingProof,
                     existingRequest.return_request_id,
                     record.application_id
                 ]
@@ -3451,16 +3463,18 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                     adopter_return_photo,
                     status,
                     request_initiator,
-                    kamustahan_update_id
+                    kamustahan_update_id,
+                    organization_supporting_proof
                 )
-                VALUES (?, ?, ?, ?, ?, NULL, 'Pending', 'Organization', ?)`,
+                VALUES (?, ?, ?, ?, ?, NULL, 'Pending', 'Organization', ?, ?)`,
                 [
                     record.application_id,
                     record.adopter_id,
                     record.animal_id,
                     organizationId,
                     reason,
-                    updateId
+                    updateId,
+                    organizationSupportingProof
                 ]
             );
         }
@@ -3473,7 +3487,7 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                 await createNotification(
                     record.adopter_account_id,
                     "Pet Return Request",
-                    "Your organization has submitted a pet return request. Please review the reason in your applications.",
+                    "Your organization has submitted a pet return request. Please review the reason and supporting proof in your applications.",
                     "pet_return_request",
                     "/user/applications"
                 );

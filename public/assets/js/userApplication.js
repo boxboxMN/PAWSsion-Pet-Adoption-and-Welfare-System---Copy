@@ -245,6 +245,7 @@ async function loadApplications() {
             returnRequestReason: app.return_reason || null,
             returnRequestRejectionProof: app.return_request_rejection_proof || null,
             organizationReceivedPhoto: app.organization_received_photo || null,
+            organizationSupportingProof: app.organization_supporting_proof || null,
             returnRequestUpdatedAt: app.return_request_updated_at || null,
             date: formatDate(app.created_at),
             rawDate: app.created_at,
@@ -1127,6 +1128,8 @@ function showDetails(app) {
     const orgReturnCard = document.getElementById("detail-org-return-request-card");
     const orgReturnReason = document.getElementById("detail-org-return-reason");
     const orgReturnActions = document.getElementById("detail-org-return-response-actions");
+    const orgReturnProofContainer = document.getElementById("detail-org-return-proof-container");
+    const orgReturnProof = document.getElementById("detail-org-return-proof");
 
     if (orgReturnCard && orgReturnReason && orgReturnActions) {
         const isOrganizationRequest =
@@ -1141,11 +1144,36 @@ function showDetails(app) {
             orgReturnReason.textContent =
                 app.returnRequestReason || "No reason provided by the organization.";
 
+            // Show organization supporting proof
+            if (orgReturnProofContainer && orgReturnProof) {
+                if (app.organizationSupportingProof && app.returnRequestId) {
+                    orgReturnProofContainer.classList.remove("hidden");
+
+                    orgReturnProof.src =
+                        `/api/user/return-requests/${encodeURIComponent(app.returnRequestId)}/supporting-proof`;
+
+                    orgReturnProof.onerror = () => {
+                        orgReturnProof.onerror = null;
+                        orgReturnProof.alt = "Organization supporting proof image is unavailable.";
+                    };
+                } else {
+                    orgReturnProofContainer.classList.add("hidden");
+                    orgReturnProof.removeAttribute("src");
+                    orgReturnProof.onerror = null;
+                }
+            }
+
             orgReturnActions.classList.remove("hidden");
         } else {
             orgReturnCard.classList.add("hidden");
             orgReturnReason.textContent = "";
             orgReturnActions.classList.add("hidden");
+
+            if (orgReturnProofContainer && orgReturnProof) {
+                orgReturnProofContainer.classList.add("hidden");
+                orgReturnProof.removeAttribute("src");
+                orgReturnProof.onerror = null;
+            }
         }
     }
 

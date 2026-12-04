@@ -1157,6 +1157,8 @@ async function initiateOrganizationReturnRequest(update_id) {
     reasonInput.value = "";
     counter.textContent = "0 / 2000";
 
+    document.getElementById("orgReturnProof").value = "";
+
     modal.classList.remove("hidden");
     modal.classList.add("flex");
 
@@ -1175,6 +1177,33 @@ function closeOrganizationReturnModal() {
 async function submitOrganizationReturnRequest() {
     const reasonInput = document.getElementById("orgReturnReason");
     const trimmedReason = reasonInput.value.trim();
+
+    const proofInput = document.getElementById("orgReturnProof");
+    const proofFile = proofInput.files[0];
+
+    if (!proofFile) {
+        showToast("Please upload supporting proof.", "error");
+        proofInput.focus();
+        return;
+    }
+
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ];
+
+    if (!allowedTypes.includes(proofFile.type)) {
+        showToast("Only JPG, PNG, and WEBP images are allowed.", "error");
+        proofInput.value = "";
+        return;
+    }
+
+    if (proofFile.size > 5 * 1024 * 1024) {
+        showToast("Supporting proof must not exceed 5 MB.", "error");
+        proofInput.value = "";
+        return;
+    }
 
     if (!trimmedReason) {
         showToast("Please provide a return reason.", "error");
@@ -1196,15 +1225,39 @@ async function submitOrganizationReturnRequest() {
         "Are you sure you want to submit this pet return request? The adopter will be notified.",
         async () => {
             try {
+                // Get CSRF token
+                const csrfResponse = await fetch("/auth/csrf-token", {
+                    method: "GET",
+                    credentials: "same-origin",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                });
+
+                const csrfData = await csrfResponse.json();
+
+                if (!csrfResponse.ok || !csrfData.token) {
+                    throw new Error(
+                        "Unable to get security token. Please refresh and try again."
+                    );
+                }
+
+                // Prepare FormData
+                const formData = new FormData();
+
+                formData.append("update_id", currentOrgReturnUpdateId);
+                formData.append("return_reason", trimmedReason);
+                formData.append("organizationSupportingProof", proofFile);
+
+                // Submit request
                 const res = await fetch('/org/kamustahan-return-request', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
-                        'Content-Type': 'application/json'
+                        "Accept": "application/json",
+                        "x-csrf-token": csrfData.token
                     },
-                    body: JSON.stringify({
-                        update_id: currentOrgReturnUpdateId,
-                        return_reason: trimmedReason
-                    })
+                    body: formData
                 });
 
                 const data = await res.json();

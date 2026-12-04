@@ -96,6 +96,8 @@ router.get("/kamustahan-updates", getKamustahanUpdates);
 
 router.post(
     "/kamustahan-return-request",
+    csrfSynchronisedProtection,
+    uploadReturnProof.single("organizationSupportingProof"),
     submitOrganizationPetReturnRequest
 );
 
@@ -994,7 +996,8 @@ router.get("/return-request-history/:historyId/proof/:type", async (req, res) =>
         const allowedColumns = {
             adopter: "h.adopter_return_photo",
             organization: "h.organization_received_photo",
-            rejection: "h.org_reject_proof"
+            rejection: "h.org_reject_proof",
+            organization_supporting: "h.organization_supporting_proof"
         };
 
         const photoColumn = allowedColumns[type];
@@ -1294,7 +1297,7 @@ router.get("/return-requests/:id/proof/:type", async (req, res) => {
             });
         }
 
-        if (!["adopter", "organization", "rejection"].includes(type)) {
+        if (!["adopter", "organization", "rejection", "organization_supporting"].includes(type)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid proof type."
@@ -1307,7 +1310,8 @@ router.get("/return-requests/:id/proof/:type", async (req, res) => {
         const photoColumn = {
             adopter: "r.adopter_return_photo",
             organization: "r.organization_received_photo",
-            rejection: "r.org_reject_proof"
+            rejection: "r.org_reject_proof",
+            organization_supporting: "r.organization_supporting_proof"
         }[type];
 
         const [rows] = await pool.query(
