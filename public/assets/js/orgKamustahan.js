@@ -679,7 +679,7 @@ async function openUpdateModal(item) {
         console.log("Has Submitted Update:", hasSubmittedUpdate);
         console.log("Can Initiate Return:", item.adoption_status === 'Adopted');
         console.log("Action Container:", modalActionContainer);
-        
+
     if (isArchivedRecord) {
         modalActionContainer.innerHTML = `
             <span class="text-xs text-gray-500 font-medium">
@@ -707,7 +707,8 @@ async function openUpdateModal(item) {
                 <button
                     type="button"
                     onclick="initiateOrganizationReturnRequest(${Number(item.update_id)})"
-                    class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2">
+                    style="background-color: #ea580c; color: #ffffff;"
+                    class="hover:bg-orange-700 px-4 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2">
                     <i class="fa-solid fa-rotate-left"></i>
                     Initiate Pet Return
                 </button>
