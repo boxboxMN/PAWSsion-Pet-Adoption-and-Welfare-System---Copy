@@ -695,12 +695,10 @@ async function openUpdateModal(item) {
             </span>`;
 
     } else {
-        console.log("Pet Adoption Status:", item.adoption_status);
-        console.log("Update Status:", item.update_status);
-        console.log("Is Archived:", item.is_archived);
+        const hasActiveReturnRequest = Number(item.has_active_return_request) === 1;
 
-        const canInitiateReturn =
-            item.adoption_status === 'Adopted';
+        const canInitiateReturn = item.adoption_status === 'Adopted' &&  !hasActiveReturnRequest;
+
 
         modalActionContainer.innerHTML = `
             ${canInitiateReturn ? `
