@@ -1136,9 +1136,9 @@ function showDetails(app) {
             (app.returnRequestInitiator || "").toLowerCase() === "organization";
 
         const isPending =
-            (app.returnRequestStatus || "").toLowerCase() === "pending";
+            (app.returnRequestStatus || "").toLowerCase() === "awaiting adopter response";
 
-        if (isOrganizationRequest && isPending) {
+        if (isOrganizationRequest && isAwaitingResponse) {
             orgReturnCard.classList.remove("hidden");
 
             orgReturnReason.textContent =
@@ -1473,10 +1473,10 @@ async function respondToOrganizationReturnRequest(action) {
     } else if (action === "agree") {
         const result = await Swal.fire({
             icon: "warning",
-            title: "Agree to Return Pet?",
-            text: "You agree to coordinate the pet's return with the organization. The pet will remain under your adoption record until the organization confirms receipt.",
+            title: "Agree Return Request?",
+            text: "By accepting, you agree to coordinate the pet's return with the organization. The pet will remain under your adoption record until the organization confirms receipt.",
             showCancelButton: true,
-            confirmButtonText: "Agree to Return",
+            confirmButtonText: "Agree Request",
             confirmButtonColor: "#EA580C"
         });
 

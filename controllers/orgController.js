@@ -3341,7 +3341,7 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
 
         if (
             existingRequest &&
-            ["Pending", "Approved", "Returned"].includes(existingRequest.status)
+            ["Pending", "Awaiting Adopter Response", "Approved", "Returned"].includes(existingRequest.status)
         ) {
             await connection.rollback();
             return res.status(409).json({
@@ -3426,7 +3426,7 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                  SET
                     return_reason = ?,
                     adopter_return_photo = NULL,
-                    status = 'Pending',
+                    status = 'Awaiting Adopter Response',
                     request_initiator = 'Organization',
                     kamustahan_update_id = ?,
                     organization_response = NULL,
@@ -3466,7 +3466,7 @@ exports.submitOrganizationPetReturnRequest = async (req, res) => {
                     kamustahan_update_id,
                     organization_supporting_proof
                 )
-                VALUES (?, ?, ?, ?, ?, NULL, 'Pending', 'Organization', ?, ?)`,
+                VALUES (?, ?, ?, ?, ?, NULL, 'Awaiting Adopter Response', 'Organization', ?, ?)`,
                 [
                     record.application_id,
                     record.adopter_id,
@@ -3879,6 +3879,7 @@ exports.getPetReturnRequests = async (req, res) => {
                 r.status,
                 r.organization_response,
                 r.org_reject_proof,
+                r.organization_supporting_proof,
                 r.adopter_return_photo,
                 r.organization_received_photo,
                 r.created_at,
@@ -3904,6 +3905,10 @@ exports.getPetReturnRequests = async (req, res) => {
              JOIN animals a ON a.animal_id = r.animal_id
              JOIN user_adoption_applications app ON app.application_id = r.application_id
              WHERE r.organization_id = ?
+                 AND r.status NOT IN (
+                    'Awaiting Adopter Response',
+                    'Declined by Adopter'
+                )
              ORDER BY
                 CASE WHEN r.status = 'Pending' THEN 0 ELSE 1 END,
                 r.created_at DESC`,

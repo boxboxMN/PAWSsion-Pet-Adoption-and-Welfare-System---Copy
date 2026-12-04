@@ -3068,7 +3068,7 @@ exports.respondToOrganizationPetReturnRequest = async (req, res) => {
             });
         }
 
-        if (request.return_status !== "Pending") {
+        if (request.return_status !== "Awaiting Adopter Response") {
             await connection.rollback();
             transactionStarted = false;
 
@@ -3092,7 +3092,7 @@ exports.respondToOrganizationPetReturnRequest = async (req, res) => {
         }
 
         const newStatus = action === "agree"
-            ? "Approved"
+            ? "Pending"
             : "Declined by Adopter";
 
         const savedResponse = action === "agree"
@@ -3107,7 +3107,7 @@ exports.respondToOrganizationPetReturnRequest = async (req, res) => {
                 adopter_responded_at = NOW(),
                 updated_at = NOW()
              WHERE return_request_id = ?
-               AND status = 'Pending'
+               AND status = 'Awaiting Adopter Response'
                AND request_initiator = 'Organization'`,
             [
                 newStatus,

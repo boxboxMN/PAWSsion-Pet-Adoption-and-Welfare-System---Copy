@@ -1590,6 +1590,8 @@ function viewReturnRequestDetails(requestId) {
 
         const organizationProofUrl = `/org/return-requests/${request.return_request_id}/proof/organization`;
 
+        const organizationSupportingProofUrl = `/org/return-requests/${request.return_request_id}/proof/organization_supporting`;
+
         const rejectionProofUrl = `/org/return-requests/${request.return_request_id}/proof/rejection`;
 
         const rejectionReasonHTML = request.status === "Rejected"
@@ -1650,7 +1652,24 @@ function viewReturnRequestDetails(requestId) {
                 </div>
             `
             : `<p class="text-xs text-gray-400 italic">Organization receipt photo has not been uploaded yet.</p>`;
-    
+        
+        const organizationSupportingProofHTML =
+        request.request_initiator === "Organization" &&
+        request.organization_supporting_proof
+            ? `
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-orange-600 mb-2">
+                        Organization's Supporting Proof
+                    </p>
+                    <img
+                        src="${organizationSupportingProofUrl}"
+                        alt="Organization supporting proof"
+                        class="w-full max-h-64 object-contain rounded-xl border border-orange-200 bg-gray-50"
+                    />
+                </div>
+            `
+            : "";
+
         // NOTE: no whitespace inside <p> tags that use whitespace-pre-wrap
         const reasonHTML = reason
             ? `<p class="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(reason)}</p>`
@@ -1789,6 +1808,8 @@ function viewReturnRequestDetails(requestId) {
                         ${adopterProofHTML}
 
                         ${organizationProofHTML}
+
+                        ${organizationSupportingProofHTML}
 
                         ${rejectionReasonHTML}
     
