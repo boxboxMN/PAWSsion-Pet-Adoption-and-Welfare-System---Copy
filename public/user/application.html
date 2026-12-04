@@ -240,6 +240,45 @@
                         </div>
                     </div>
 
+                    <!-- ORGANIZATION-INITIATED PET RETURN REQUEST -->
+                    <div id="detail-org-return-request-card" class="card hidden">
+                        <h2 class="section-title">
+                            <i class="fas fa-rotate-left text-orange-600"></i>
+                            Organization Pet Return Request
+                        </h2>
+
+                        <p class="text-sm text-gray-500 mb-3">
+                            The organization has submitted a request for your pet to be returned
+                            based on your Kamustahan update. Please review their reason.
+                        </p>
+
+                        <div class="border border-orange-200 rounded-xl p-4 bg-orange-50/40">
+                            <h3 class="text-sm font-semibold text-orange-800 mb-2">
+                                Organization's Reason
+                            </h3>
+
+                            <p id="detail-org-return-reason"
+                            class="text-sm text-gray-800 whitespace-pre-line break-words">
+                            </p>
+
+                            <div id="detail-org-return-response-actions" class="flex flex-wrap gap-3 mt-5">
+                                <button
+                                    type="button"
+                                    onclick="respondToOrganizationReturnRequest('agree')"
+                                    class="px-4 py-2 text-sm font-semibold bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
+                                    <i class="fas fa-check mr-1"></i> Agree to Return
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onclick="respondToOrganizationReturnRequest('decline')"
+                                    class="px-4 py-2 text-sm font-semibold border border-gray-400 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-times mr-1"></i> Decline Request
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Return Request Rejection Card -->
                     <div id="detail-return-rejection-card" class="card hidden">
                         <h2 class="section-title">

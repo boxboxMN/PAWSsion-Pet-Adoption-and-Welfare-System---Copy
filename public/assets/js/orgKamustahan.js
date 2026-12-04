@@ -663,12 +663,55 @@ async function openUpdateModal(item) {
         vetContainer.classList.add('hidden');
     }
 
-    if (item.is_archived == 1) {
-        modalActionContainer.innerHTML = `<span class="text-xs text-gray-500 font-medium"><i class="fa-solid fa-box-archive mr-1"></i> Archived Record</span>`;
-    } else if (item.update_status === 'For Update' || !item.formatted_date) {
-        modalActionContainer.innerHTML = `<span class="text-xs text-amber-600 font-medium"><i class="fa-regular fa-clock mr-1"></i> Waiting for update</span>`;
+    // if (item.is_archived == 1) {
+    //     modalActionContainer.innerHTML = `<span class="text-xs text-gray-500 font-medium"><i class="fa-solid fa-box-archive mr-1"></i> Archived Record</span>`;
+    // } else if (item.update_status === 'For Update' || !item.formatted_date) {
+    //     modalActionContainer.innerHTML = `<span class="text-xs text-amber-600 font-medium"><i class="fa-regular fa-clock mr-1"></i> Waiting for update</span>`;
+    // } else {
+    //     modalActionContainer.innerHTML = `<button onclick='archiveUpdate(${Number(item.update_id)})' class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2"><i class="fa-solid fa-box-archive"></i> Archive Record</button>`;
+    // }
+
+    const isArchivedRecord = item.is_archived == 1;
+    const hasSubmittedUpdate =
+        !!item.formatted_date && item.update_status !== 'For Update';
+
+    if (isArchivedRecord) {
+        modalActionContainer.innerHTML = `
+            <span class="text-xs text-gray-500 font-medium">
+                <i class="fa-solid fa-box-archive mr-1"></i>
+                Archived Record
+            </span>`;
+
+    } else if (!hasSubmittedUpdate) {
+        modalActionContainer.innerHTML = `
+            <span class="text-xs text-amber-600 font-medium">
+                <i class="fa-regular fa-clock mr-1"></i>
+                Waiting for update
+            </span>`;
+
     } else {
-        modalActionContainer.innerHTML = `<button onclick='archiveUpdate(${Number(item.update_id)})' class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2"><i class="fa-solid fa-box-archive"></i> Archive Record</button>`;
+        const canInitiateReturn =
+            item.adoption_status === 'Adopted';
+
+        modalActionContainer.innerHTML = `
+            ${canInitiateReturn ? `
+                <button
+                    type="button"
+                    onclick="initiateOrganizationReturnRequest(${Number(item.update_id)})"
+                    class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    Initiate Pet Return
+                </button>
+            ` : ''}
+
+            <button
+                type="button"
+                onclick="archiveUpdate(${Number(item.update_id)})"
+                class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-xl text-sm font-semibold transition-colors inline-flex items-center gap-2">
+                <i class="fa-solid fa-box-archive"></i>
+                Archive Record
+            </button>
+        `;
     }
 
       orgEvaluationAnswers = {};
@@ -698,8 +741,6 @@ async function openUpdateModal(item) {
 
     const isArchived = item.is_archived == 1 || item.update_status === 'Archived';
     const isEvaluated = !!item.org_verdict;
-
-    const hasSubmittedUpdate = !!item.formatted_date && item.update_status !== 'For Update';
     const isPending = !hasSubmittedUpdate && !isArchived;
 
 if (isArchived || isEvaluated || isPending) {
@@ -1093,6 +1134,75 @@ async function archiveUpdate(update_id) {
         { title: "Archive Update", okText: "Archive", type: "warning" }
     );
 }
+
+async function initiateOrganizationReturnRequest(update_id) {
+    const reason = prompt(
+        "Please explain why the organization is requesting the pet's return:"
+    );
+
+    if (reason === null) return;
+
+    const trimmedReason = reason.trim();
+
+    if (!trimmedReason) {
+        showToast("Please provide a return reason.", "error");
+        return;
+    }
+
+    if (trimmedReason.length > 2000) {
+        showToast("Return reason must not exceed 2000 characters.", "error");
+        return;
+    }
+
+    showConfirm(
+        "Are you sure you want to submit this pet return request? The adopter will be notified.",
+        async () => {
+            try {
+                const res = await fetch('/org/kamustahan-return-request', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        update_id,
+                        return_reason: trimmedReason
+                    })
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    closeUpdateModal();
+                    fetchKamustahanData();
+
+                    showToast(
+                        "Pet return request submitted successfully.",
+                        "success"
+                    );
+                } else {
+                    showToast(
+                        data.message || "Failed to submit pet return request.",
+                        "error"
+                    );
+                }
+
+            } catch (err) {
+                console.error("Organization Pet Return Request Error:", err);
+                showToast(
+                    "Network error while submitting the return request.",
+                    "error"
+                );
+            }
+        },
+        null,
+        {
+            title: "Initiate Pet Return",
+            okText: "Submit Request",
+            type: "warning"
+        }
+    );
+}
+
 // Opens the modal for setting a Kamustahan update deadline
 function openScheduleModal(updateId) {
     // ✅ GUARD — pigilan kung returned na ang pet

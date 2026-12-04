@@ -240,6 +240,9 @@ async function loadApplications() {
             returnRequestId: app.return_request_id || null,
             returnRequestStatus: app.return_request_status || null,
             returnRequestResponse: app.return_request_response || null,
+            returnRequestInitiator: app.request_initiator || null,
+            kamustahanUpdateId: app.kamustahan_update_id || null,
+            returnRequestReason: app.return_reason || null,
             returnRequestRejectionProof: app.return_request_rejection_proof || null,
             organizationReceivedPhoto: app.organization_received_photo || null,
             returnRequestUpdatedAt: app.return_request_updated_at || null,
@@ -1060,6 +1063,23 @@ function showDetails(app) {
         if ((app.returnRequestStatus || "").toLowerCase() === "rejected") {
             returnRejectionCard.classList.remove("hidden");
 
+            const isOrganizationRequest = (app.returnRequestInitiator || "").toLowerCase() === "organization";
+
+            const rejectionHeader = returnRejectionCard.querySelector(".section-title");
+            const rejectionDescription = returnRejectionCard.querySelector("p.text-sm.text-gray-500");
+
+            if (rejectionHeader) {
+                rejectionHeader.innerHTML = isOrganizationRequest
+                    ? `<i class="fas fa-circle-exclamation text-orange-600"></i> Return Request Cancelled`
+                    : `<i class="fas fa-circle-exclamation text-red-600"></i> Return Request Rejected`;
+            }
+
+            if (rejectionDescription) {
+                rejectionDescription.textContent = isOrganizationRequest
+                    ? "The organization has cancelled its pet return request. Please review their response below."
+                    : "The organization has rejected your pet return request. Please review their response and attached proof below.";
+            }
+
             returnRejectionReason.textContent =
                 app.returnRequestResponse || "No response provided by the organization.";
 
@@ -1081,9 +1101,51 @@ function showDetails(app) {
         } else {
             returnRejectionCard.classList.add("hidden");
             returnRejectionReason.textContent = "";
+
+            const rejectionHeader = returnRejectionCard.querySelector(".section-title");
+            const rejectionDescription = returnRejectionCard.querySelector("p.text-sm.text-gray-500");
+
+            if (rejectionHeader) {
+                rejectionHeader.innerHTML = `
+                    <i class="fas fa-circle-exclamation text-red-600"></i>
+                    Return Request Rejected
+                `;
+            }
+
+            if (rejectionDescription) {
+                rejectionDescription.textContent =
+                    "The organization has rejected your pet return request. Please review their response and attached proof below.";
+            }
+
             returnRejectionProofContainer.classList.add("hidden");
             returnRejectionProof.removeAttribute("src");
             returnRejectionProof.onerror = null;
+        }
+    }
+
+    // ORGANIZATION-INITIATED PET RETURN REQUEST
+    const orgReturnCard = document.getElementById("detail-org-return-request-card");
+    const orgReturnReason = document.getElementById("detail-org-return-reason");
+    const orgReturnActions = document.getElementById("detail-org-return-response-actions");
+
+    if (orgReturnCard && orgReturnReason && orgReturnActions) {
+        const isOrganizationRequest =
+            (app.returnRequestInitiator || "").toLowerCase() === "organization";
+
+        const isPending =
+            (app.returnRequestStatus || "").toLowerCase() === "pending";
+
+        if (isOrganizationRequest && isPending) {
+            orgReturnCard.classList.remove("hidden");
+
+            orgReturnReason.textContent =
+                app.returnRequestReason || "No reason provided by the organization.";
+
+            orgReturnActions.classList.remove("hidden");
+        } else {
+            orgReturnCard.classList.add("hidden");
+            orgReturnReason.textContent = "";
+            orgReturnActions.classList.add("hidden");
         }
     }
 
@@ -1344,6 +1406,109 @@ document.getElementById("returnPetForm")?.addEventListener("submit", async funct
         }
     }
 });
+
+async function respondToOrganizationReturnRequest(action) {
+    // const applicationId = document.getElementById("detail-application-id")?.value;
+    const applicationId = selectedApp?.id;
+
+    if (!applicationId) {
+        Swal.fire("Error", "Unable to identify the adoption application.", "error");
+        return;
+    }
+
+    let response = "";
+
+    if (action === "decline") {
+        const result = await Swal.fire({
+            title: "Decline Return Request?",
+            input: "textarea",
+            inputLabel: "Please explain why you are declining the request.",
+            inputPlaceholder: "Enter your explanation...",
+            inputAttributes: {
+                maxlength: 2000
+            },
+            showCancelButton: true,
+            confirmButtonText: "Submit Explanation",
+            confirmButtonColor: "#F97316",
+            cancelButtonColor: "#6B7280",
+            inputValidator: (value) => {
+                if (!value || !value.trim()) {
+                    return "Please provide an explanation.";
+                }
+            }
+        });
+
+        if (!result.isConfirmed) return;
+
+        response = result.value.trim();
+
+    } else if (action === "agree") {
+        const result = await Swal.fire({
+            icon: "warning",
+            title: "Agree to Return Pet?",
+            text: "You agree to coordinate the pet's return with the organization. The pet will remain under your adoption record until the organization confirms receipt.",
+            showCancelButton: true,
+            confirmButtonText: "Agree to Return",
+            confirmButtonColor: "#EA580C"
+        });
+
+        if (!result.isConfirmed) return;
+
+    } else {
+        return;
+    }
+
+    try {
+        const csrfResponse = await fetch("/auth/csrf-token");
+        const csrfData = await csrfResponse.json();
+
+        if (!csrfResponse.ok || !csrfData.token) {
+            throw new Error("Unable to get security token. Please refresh and try again.");
+        }
+
+        const result = await fetch(
+            `/api/user/applications/${encodeURIComponent(applicationId)}/organization-return-response`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "x-csrf-token": csrfData.token
+                },
+                body: JSON.stringify({
+                    action,
+                    response
+                })
+            }
+        );
+
+        const data = await result.json();
+
+        if (!result.ok || !data.success) {
+            throw new Error(data.message || "Failed to submit your response.");
+        }
+
+        await Swal.fire({
+            icon: "success",
+            title: "Response Submitted",
+            text: data.message,
+            confirmButtonColor: "#F97316"
+        });
+
+        await loadApplications();
+
+        goBack();
+
+    } catch (error) {
+        console.error("Organization Return Response Error:", error);
+
+        Swal.fire({
+            icon: "error",
+            title: "Submission Failed",
+            text: error.message || "Unable to submit your response.",
+            confirmButtonColor: "#EF4444"
+        });
+    }
+}
 
 // =====================================================
 // RE-APPLY BUTTON HANDLER

@@ -31,11 +31,13 @@ const {
     getRecentApplications,
     getAnalyticsData,
     getKamustahanUpdates,
+    submitOrganizationPetReturnRequest,
     schedulePetUpdate,
     archiveKamustahanUpdate,
     getPetReturnRequests,
     getPetReturnRequestHistory,
     updatePetReturnRequestStatus,
+    respondToDeclinedOrganizationReturnRequest,
     confirmPetReturnReceived,
     markReturnedPetAsAvailable
 } = require("../controllers/orgController");
@@ -91,6 +93,11 @@ router.get("/dashboard/recent-applications", getRecentApplications);
 router.get("/pets/newest", getNewestPets);
 router.get("/analytics/data", getAnalyticsData);
 router.get("/kamustahan-updates", getKamustahanUpdates);
+
+router.post(
+    "/kamustahan-return-request",
+    submitOrganizationPetReturnRequest
+);
 
 router.post('/kamustahan-schedule', schedulePetUpdate);
 router.post('/kamustahan-archive', archiveKamustahanUpdate);
@@ -1063,6 +1070,11 @@ router.get("/return-request-history/:historyId/proof/:type", async (req, res) =>
         });
     }
 });
+
+router.patch(
+    "/return-requests/:id/organization-decision",
+    respondToDeclinedOrganizationReturnRequest
+);
 
 // PATCH: Approve or reject a return request
 router.patch("/return-requests/:id/status", csrfSynchronisedProtection, uploadReturnProof.single("orgRejectProof"), updatePetReturnRequestStatus);

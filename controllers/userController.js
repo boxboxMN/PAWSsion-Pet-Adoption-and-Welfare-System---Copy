@@ -2075,6 +2075,9 @@ exports.getUserApplications = async (req, res) => {
                 app.decline_reason,
                 app.cancellation_reason,
                 pr.status AS return_request_status,
+                pr.request_initiator,
+                pr.kamustahan_update_id,
+                pr.return_reason,
                 pr.return_request_id AS return_request_id,
                 pr.organization_response AS return_request_response,
                 pr.org_reject_proof AS return_request_rejection_proof,
@@ -2809,6 +2812,8 @@ exports.submitPetReturnRequest = async (req, res) => {
                     organization_id,
                     return_reason,
                     status,
+                    request_initiator,
+                    kamustahan_update_id,
                     organization_response,
                     created_at,
                     updated_at,
@@ -2824,6 +2829,8 @@ exports.submitPetReturnRequest = async (req, res) => {
                     organization_id,
                     return_reason,
                     status,
+                    request_initiator,
+                    kamustahan_update_id,
                     organization_response,
                     created_at,
                     updated_at,
@@ -2853,6 +2860,8 @@ exports.submitPetReturnRequest = async (req, res) => {
                     return_reason = ?,
                     adopter_return_photo = ?,
                     status = 'Pending',
+                    request_initiator = 'Adopter',
+                    kamustahan_update_id = NULL,
                     organization_response = NULL,
                     org_reject_proof = NULL,
                     organization_received_photo = NULL,
@@ -2904,9 +2913,11 @@ exports.submitPetReturnRequest = async (req, res) => {
                         organization_id,
                         return_reason,
                         adopter_return_photo,
-                        status
+                        status,
+                        request_initiator,
+                        kamustahan_update_id
                     )
-                 VALUES (?, ?, ?, ?, ?, ?, 'Pending')`,
+                 VALUES (?, ?, ?, ?, ?, ?, 'Pending', 'Adopter', NULL)`,
                 [
                     application.application_id,
                     application.adopter_id,
@@ -2959,6 +2970,206 @@ exports.submitPetReturnRequest = async (req, res) => {
     }
 };
 
+exports.respondToOrganizationPetReturnRequest = async (req, res) => {
+    const accountId = req.session?.accountId;
+    const applicationId = Number(req.params.applicationId);
+
+    const action = typeof req.body?.action === "string"
+        ? req.body.action.trim().toLowerCase()
+        : "";
+
+    const adopterResponse = typeof req.body?.response === "string"
+        ? req.body.response.trim()
+        : "";
+
+    if (!accountId) {
+        return res.status(401).json({
+            success: false,
+            message: "Unauthorized."
+        });
+    }
+
+    if (!Number.isSafeInteger(applicationId) || applicationId <= 0) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid adoption application."
+        });
+    }
+
+    if (!["agree", "decline"].includes(action)) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid return request response."
+        });
+    }
+
+    if (action === "decline" &&
+        (!adopterResponse || adopterResponse.length > 2000)) {
+        return res.status(400).json({
+            success: false,
+            message: "Please provide an explanation of up to 2000 characters."
+        });
+    }
+
+    const connection = await pool.getConnection();
+    let transactionStarted = false;
+
+    try {
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        // Verify that the request belongs to this adopter
+        // and was initiated by the organization.
+        const [rows] = await connection.query(
+            `SELECT
+                pr.return_request_id,
+                pr.application_id,
+                pr.organization_id,
+                pr.status AS return_status,
+                pr.request_initiator,
+                ua.status AS application_status,
+                a.adoption_status,
+                org.account_id AS organization_account_id
+             FROM pet_return_requests pr
+             JOIN user_adoption_applications ua
+                ON ua.application_id = pr.application_id
+             JOIN adopters ad
+                ON ad.adopter_id = pr.adopter_id
+             JOIN animals a
+                ON a.animal_id = pr.animal_id
+             JOIN organizations org
+                ON org.organization_id = pr.organization_id
+             WHERE pr.application_id = ?
+               AND ad.account_id = ?
+             FOR UPDATE`,
+            [applicationId, accountId]
+        );
+
+        if (!rows.length) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(404).json({
+                success: false,
+                message: "Organization pet return request not found."
+            });
+        }
+
+        const request = rows[0];
+
+        if (request.request_initiator !== "Organization") {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(400).json({
+                success: false,
+                message: "This is not an organization-initiated return request."
+            });
+        }
+
+        if (request.return_status !== "Pending") {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(409).json({
+                success: false,
+                message: "This return request has already been responded to."
+            });
+        }
+
+        if (
+            !["Approved", "Received"].includes(request.application_status) ||
+            request.adoption_status !== "Adopted"
+        ) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(400).json({
+                success: false,
+                message: "This adoption is no longer eligible for a return response."
+            });
+        }
+
+        const newStatus = action === "agree"
+            ? "Approved"
+            : "Declined by Adopter";
+
+        const savedResponse = action === "agree"
+            ? "Agreed to return the pet."
+            : adopterResponse;
+
+        const [updateResult] = await connection.query(
+            `UPDATE pet_return_requests
+             SET
+                status = ?,
+                adopter_response = ?,
+                adopter_responded_at = NOW(),
+                updated_at = NOW()
+             WHERE return_request_id = ?
+               AND status = 'Pending'
+               AND request_initiator = 'Organization'`,
+            [
+                newStatus,
+                savedResponse,
+                request.return_request_id
+            ]
+        );
+
+        if (updateResult.affectedRows !== 1) {
+            throw new Error("Failed to save adopter's return request response.");
+        }
+
+        await connection.commit();
+        transactionStarted = false;
+
+        // Notify the organization after successfully saving the response.
+        if (request.organization_account_id) {
+            try {
+                await createNotification(
+                    request.organization_account_id,
+                    action === "agree"
+                        ? "Pet Return Request Accepted"
+                        : "Pet Return Request Declined",
+                    action === "agree"
+                        ? "The adopter has agreed to return the pet. Please coordinate the return."
+                        : "The adopter has declined your pet return request. Please review their explanation.",
+                    "pet_return_request",
+                    "/org/adoption?tab=returns"
+                );
+            } catch (notificationError) {
+                console.error(
+                    "Organization Return Response Notification Error:",
+                    notificationError
+                );
+            }
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: action === "agree"
+                ? "You have agreed to return the pet. Please coordinate with the organization."
+                : "Your explanation has been submitted to the organization."
+        });
+
+    } catch (error) {
+        if (transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error(
+            "Respond to Organization Pet Return Request Error:",
+            error
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to submit your response."
+        });
+
+    } finally {
+        connection.release();
+    }
+};
 
 // =====================================================
 // GET ADOPTER'S PREVIOUS PET RETURN REQUEST HISTORY
@@ -2991,6 +3202,8 @@ exports.getUserReturnRequestHistory = async (req, res) => {
                 h.application_id,
                 h.return_reason,
                 h.status,
+                h.request_initiator,
+                h.kamustahan_update_id,
                 h.organization_response,
                 h.adopter_return_photo,
                 h.organization_received_photo,

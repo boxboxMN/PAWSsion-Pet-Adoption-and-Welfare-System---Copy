@@ -637,6 +637,7 @@ router.post( "/api/user/donation/cash", checkUserSession, uploadReceipt.single("
 router.post('/api/user/donation/in-kind', checkUserSession, userController.submitInKindDonation);
 router.get("/api/user/approved-pets", checkUserSession, userController.getApprovedAdoptedPets);
 router.post( "/api/user/applications/:applicationId/return-request", checkUserSession, uploadReturnProof.single("adopterReturnPhoto"), userController.submitPetReturnRequest);
+router.post("/api/user/applications/:applicationId/organization-return-response", checkUserSession, userController.respondToOrganizationPetReturnRequest);
 router.get("/api/user/kamustahan-history", checkUserSession, userController.getKamustahanHistory);
 router.post("/api/user/kamustahan", checkUserSession, uploadKamustahan.array("photos", 5), userController.submitKamustahanUpdate);
 

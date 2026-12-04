@@ -1146,6 +1146,10 @@ function getReturnRequestStatusBadgeHTML(status) {
         return `<span class="px-3 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-500">Rejected</span>`;
     }
 
+    if (cleanStatus === "declined by adopter") {
+        return `<span class="px-3 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-600">Declined by Adopter</span>`;
+    }
+
     if (cleanStatus === "returned") {
         return `<span class="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-600">Returned</span>`;
     }
@@ -1234,6 +1238,100 @@ async function updateReturnRequestStatus(requestId, status) {
             title: "Action Failed",
             text: error.message || "Unable to update the return request.",
             confirmButtonColor: "#dc2626"
+        });
+    }
+}
+
+async function respondToDeclinedOrganizationReturnRequest(requestId, action) {
+    const isProceed = action === "proceed";
+
+    const result = await Swal.fire({
+        title: isProceed
+            ? "Proceed with Pet Return?"
+            : "Cancel Return Request?",
+        input: "textarea",
+        inputLabel: "Organization's Response",
+        inputPlaceholder: isProceed
+            ? "Explain why the organization will proceed with the pet return..."
+            : "Explain why the organization is cancelling the return request...",
+        inputAttributes: {
+            maxlength: 1000
+        },
+        inputValidator: (value) => {
+            if (!value || !value.trim()) {
+                return "Please provide your response.";
+            }
+
+            if (value.trim().length > 1000) {
+                return "Your response must not exceed 1000 characters.";
+            }
+        },
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: isProceed
+            ? "Proceed with Return"
+            : "Cancel Return Request",
+        cancelButtonText: "Go Back",
+        confirmButtonColor: isProceed ? "#059669" : "#e11d48"
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+        const csrfRes = await fetch("/auth/csrf-token");
+        const csrfData = await csrfRes.json();
+
+        if (!csrfRes.ok || !csrfData.csrfToken) {
+            throw new Error("Unable to retrieve security token.");
+        }
+
+        const response = await fetch(
+            `/org/return-requests/${requestId}/organization-decision`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    "x-csrf-token": csrfData.csrfToken
+                },
+                body: JSON.stringify({
+                    action,
+                    organization_response: result.value.trim()
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Failed to process the organization decision.");
+        }
+
+        await Swal.fire({
+            icon: "success",
+            title: "Decision Saved",
+            text: data.message
+        });
+
+        // // Refresh the return requests list.
+        // if (typeof loadReturnPetRequests === "function") {
+        //     await loadReturnPetRequests();
+        // }
+
+        // // Refresh the adoption application list if available.
+        // if (typeof loadAdoptionApplications === "function") {
+        //     await loadAdoptionApplications();
+        // }
+
+        // Refresh the return requests list.
+        await fetchReturnPetRequests();
+
+    } catch (error) {
+        console.error("Organization Return Decision Error:", error);
+
+        Swal.fire({
+            icon: "error",
+            title: "Unable to Process",
+            text: error.message || "Something went wrong."
         });
     }
 }
@@ -1475,6 +1573,19 @@ function viewReturnRequestDetails(requestId) {
 
         const reason = request.return_reason?.trim();
 
+        const adopterResponseHTML = request.status === "Declined by Adopter"
+            ? `
+                <div class="rounded-xl border border-orange-200 bg-orange-50/50 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-orange-700 mb-2">
+                        Adopter's Explanation
+                    </p>
+                    <p class="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                        ${escapeHtml(request.adopter_response || "No explanation provided.")}
+                    </p>
+                </div>
+            `
+            : "";
+
         const adopterProofUrl = `/org/return-requests/${request.return_request_id}/proof/adopter`;
 
         const organizationProofUrl = `/org/return-requests/${request.return_request_id}/proof/organization`;
@@ -1545,6 +1656,34 @@ function viewReturnRequestDetails(requestId) {
             ? `<p class="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(reason)}</p>`
             : `<p class="text-sm text-gray-400 italic">No reason provided</p>`;
         
+            const isOrganizationDeclinedRequest =
+            request.request_initiator === "Organization" &&
+            request.status === "Declined by Adopter";
+
+        const organizationDecisionButtonsHTML = isOrganizationDeclinedRequest
+            ? `
+                <div class="flex flex-col gap-3 pt-2">
+                    <button
+                        type="button"
+                        onclick="Swal.close(); respondToDeclinedOrganizationReturnRequest(${Number(request.return_request_id)}, 'proceed')"
+                        class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-2.5 transition"
+                    >
+                        <i class="fa-solid fa-check mr-1"></i>
+                        Proceed with Pet Return
+                    </button>
+
+                    <button
+                        type="button"
+                        onclick="Swal.close(); respondToDeclinedOrganizationReturnRequest(${Number(request.return_request_id)}, 'cancel')"
+                        class="w-full rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold py-2.5 transition"
+                    >
+                        <i class="fa-solid fa-xmark mr-1"></i>
+                        Cancel Return Request
+                    </button>
+                </div>
+            `
+            : "";
+
         const decisionButtonsHTML = request.status === "Pending"
             ? `
                 <div class="flex gap-3 pt-2">
@@ -1574,7 +1713,9 @@ function viewReturnRequestDetails(requestId) {
             showCloseButton: true,
             showConfirmButton: false,
             confirmButtonColor: "#2563eb",
-            footer: decisionButtonsHTML,
+            footer: isOrganizationDeclinedRequest
+                    ? organizationDecisionButtonsHTML
+                    : decisionButtonsHTML,
             customClass: {
                 popup: "rounded-2xl",
                 htmlContainer: "!m-0 !p-0 !text-left",
@@ -1642,6 +1783,8 @@ function viewReturnRequestDetails(requestId) {
                             <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Return Reason</p>
                             <div class="rounded-xl bg-gray-50 border border-gray-100 p-3.5">${reasonHTML}</div>
                         </div>
+
+                        ${adopterResponseHTML}
 
                         ${adopterProofHTML}
 
