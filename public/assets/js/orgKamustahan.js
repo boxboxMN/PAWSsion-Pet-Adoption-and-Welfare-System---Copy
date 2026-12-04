@@ -675,6 +675,11 @@ async function openUpdateModal(item) {
     const hasSubmittedUpdate =
         !!item.formatted_date && item.update_status !== 'For Update';
 
+        console.log("Formatted Date:", item.formatted_date);
+        console.log("Has Submitted Update:", hasSubmittedUpdate);
+        console.log("Can Initiate Return:", item.adoption_status === 'Adopted');
+        console.log("Action Container:", modalActionContainer);
+        
     if (isArchivedRecord) {
         modalActionContainer.innerHTML = `
             <span class="text-xs text-gray-500 font-medium">
