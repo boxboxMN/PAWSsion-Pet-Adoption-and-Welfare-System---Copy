@@ -1135,7 +1135,7 @@ function showDetails(app) {
         const isOrganizationRequest =
             (app.returnRequestInitiator || "").toLowerCase() === "organization";
 
-        const isPending =
+        const isAwaitingResponse =
             (app.returnRequestStatus || "").toLowerCase() === "awaiting adopter response";
 
         if (isOrganizationRequest && isAwaitingResponse) {
