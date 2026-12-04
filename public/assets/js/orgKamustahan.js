@@ -1145,22 +1145,50 @@ async function archiveUpdate(update_id) {
     );
 }
 
+let currentOrgReturnUpdateId = null;
+
 async function initiateOrganizationReturnRequest(update_id) {
-    const reason = prompt(
-        "Please explain why the organization is requesting the pet's return:"
-    );
+    currentOrgReturnUpdateId = update_id;
 
-    if (reason === null) return;
+    const reasonInput = document.getElementById("orgReturnReason");
+    const counter = document.getElementById("orgReturnReasonCount");
+    const modal = document.getElementById("orgReturnRequestModal");
 
-    const trimmedReason = reason.trim();
+    reasonInput.value = "";
+    counter.textContent = "0 / 2000";
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+
+    reasonInput.focus();
+}
+
+function closeOrganizationReturnModal() {
+    const modal = document.getElementById("orgReturnRequestModal");
+
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+
+    currentOrgReturnUpdateId = null;
+}
+
+async function submitOrganizationReturnRequest() {
+    const reasonInput = document.getElementById("orgReturnReason");
+    const trimmedReason = reasonInput.value.trim();
 
     if (!trimmedReason) {
         showToast("Please provide a return reason.", "error");
+        reasonInput.focus();
         return;
     }
 
     if (trimmedReason.length > 2000) {
         showToast("Return reason must not exceed 2000 characters.", "error");
+        return;
+    }
+
+    if (!currentOrgReturnUpdateId) {
+        showToast("Invalid Kamustahan update.", "error");
         return;
     }
 
@@ -1174,7 +1202,7 @@ async function initiateOrganizationReturnRequest(update_id) {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        update_id,
+                        update_id: currentOrgReturnUpdateId,
                         return_reason: trimmedReason
                     })
                 });
@@ -1182,6 +1210,7 @@ async function initiateOrganizationReturnRequest(update_id) {
                 const data = await res.json();
 
                 if (data.success) {
+                    closeOrganizationReturnModal();
                     closeUpdateModal();
                     fetchKamustahanData();
 
@@ -1198,6 +1227,7 @@ async function initiateOrganizationReturnRequest(update_id) {
 
             } catch (err) {
                 console.error("Organization Pet Return Request Error:", err);
+
                 showToast(
                     "Network error while submitting the return request.",
                     "error"
@@ -1206,7 +1236,7 @@ async function initiateOrganizationReturnRequest(update_id) {
         },
         null,
         {
-            title: "Initiate Pet Return",
+            title: "Confirm Pet Return Request",
             okText: "Submit Request",
             type: "warning"
         }
@@ -1887,4 +1917,15 @@ function exportSingleKamustahan() {
         </html>
     `);
       printWindow.document.close();
+}
+
+// Organization Pet Return Reason Character Counter
+const orgReturnReasonInput = document.getElementById("orgReturnReason");
+const orgReturnReasonCount = document.getElementById("orgReturnReasonCount");
+
+if (orgReturnReasonInput && orgReturnReasonCount) {
+    orgReturnReasonInput.addEventListener("input", function () {
+        orgReturnReasonCount.textContent =
+            `${this.value.length} / 2000`;
+    });
 }
