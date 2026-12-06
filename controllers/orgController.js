@@ -4164,9 +4164,9 @@ exports.updatePetReturnRequestStatus = async (req, res) => {
         const request = requestRows[0];
 
         // Organization-initiated requests must first receive the adopter's response.
-        if (request.request_initiator === "Organization" && request.status === "Pending") {
+        if ( request.request_initiator === "Organization" && !request.adopter_response) {
             await connection.rollback();
-
+        
             return res.status(409).json({
                 success: false,
                 message: "The adopter must respond to the organization's return request first."
