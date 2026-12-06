@@ -3204,18 +3204,29 @@ exports.getKamustahanUpdates = async (req, res) => {
                         'Returned'
                     )
                 ) > 0 AS has_active_return_request,
-                (SELECT r.status FROM pet_return_requests r
+                (SELECT r.status 
+                    FROM pet_return_requests r
                     WHERE r.kamustahan_update_id = k.update_id
                     AND r.organization_id = k.organization_id
-                    AND r.status IN (
-                        'Pending',
-                        'Awaiting Adopter Response',
-                        'Approved',
-                        'Returned'
-                    )
                     ORDER BY r.created_at DESC
                     LIMIT 1
                 ) AS return_request_status,
+                
+                (SELECT r.adopter_response
+                    FROM pet_return_requests r
+                    WHERE r.kamustahan_update_id = k.update_id
+                    AND r.organization_id = k.organization_id
+                    ORDER BY r.created_at DESC
+                    LIMIT 1
+                ) AS adopter_response,
+
+                (SELECT DATE_FORMAT(r.adopter_responded_at, '%b %d, %Y %h:%i %p')
+                    FROM pet_return_requests r
+                    WHERE r.kamustahan_update_id = k.update_id
+                    AND r.organization_id = k.organization_id
+                    ORDER BY r.created_at DESC
+                    LIMIT 1
+                ) AS adopter_responded_at,
                 CONCAT(a.first_name, ' ', a.last_name) AS adopter_name,
                 acc.email AS adopter_email
             FROM kamustahan_updates k

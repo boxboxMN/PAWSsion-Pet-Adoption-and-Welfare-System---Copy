@@ -695,23 +695,55 @@ async function openUpdateModal(item) {
             </span>`;
 
     } else {
+        const returnRequestStatus = (item.return_request_status || '').toLowerCase();
+
         const hasActiveReturnRequest = Number(item.has_active_return_request) === 1;
 
-        const isAwaitingAdopterResponse = (item.return_request_status || '').toLowerCase() === 'awaiting adopter response';
+        const isAwaitingAdopterResponse =  returnRequestStatus === 'awaiting adopter response';
+
+        const isDeclinedByAdopter = returnRequestStatus === 'declined by adopter';
+
+        const isAcceptedByAdopter = returnRequestStatus === 'pending';
 
         const canInitiateReturn = item.adoption_status === 'Adopted' &&  !hasActiveReturnRequest;
 
-        modalActionContainer.innerHTML = `
-            ${isAwaitingAdopterResponse ? `
-                <button
-                    type="button"
-                    disabled
-                    style="background-color: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; cursor: default;"
-                    class="px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2">
-                    <i class="fa-solid fa-clock"></i>
+        let returnStatusHTML = '';
+
+        if (isAwaitingAdopterResponse) {
+            returnStatusHTML = `
+                <span class="px-3 py-2 rounded-xl text-sm font-semibold"
+                    style="background-color:#fff7ed; color:#c2410c;">
+                    <i class="fa-solid fa-clock mr-1"></i>
                     Awaiting Adopter Response
-                </button>
-            ` : canInitiateReturn ? `
+                </span>
+            `;
+        } else if (isDeclinedByAdopter) {
+            returnStatusHTML = `
+                <div class="flex flex-col gap-1">
+                    <span class="px-3 py-2 rounded-xl text-sm font-semibold"
+                        style="background-color:#fef2f2; color:#b91c1c;">
+                        <i class="fa-solid fa-circle-xmark mr-1"></i>
+                        Declined by Adopter
+                    </span>
+                    <small class="text-gray-500">
+                        Responded: ${item.adopter_responded_at || 'Date unavailable'}
+                    </small>
+                </div>
+            `;
+        } else if (isAcceptedByAdopter) {
+            returnStatusHTML = `
+                <span class="px-3 py-2 rounded-xl text-sm font-semibold"
+                    style="background-color:#ecfdf5; color:#047857;">
+                    <i class="fa-solid fa-circle-check mr-1"></i>
+                    Accepted by Adopter
+                </span>
+            `;
+        }
+
+        modalActionContainer.innerHTML = `
+            ${returnStatusHTML}
+
+            ${canInitiateReturn ? `
                 <button
                     type="button"
                     onclick="initiateOrganizationReturnRequest(${Number(item.update_id)})"
@@ -721,7 +753,7 @@ async function openUpdateModal(item) {
                     Initiate Pet Return
                 </button>
             ` : ''}
-        
+
             <button
                 type="button"
                 onclick="archiveUpdate(${Number(item.update_id)})"
