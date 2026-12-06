@@ -731,12 +731,18 @@ async function openUpdateModal(item) {
                             Adopter's Explanation
                         </p>
                         <p class="text-sm text-gray-700 whitespace-pre-wrap">
-                            ${escapeHTML(item.adopter_response || 'No explanation provided.')}
+                            ${(item.adopter_response || 'No explanation provided.')
+                                .replace(/&/g, '&amp;')
+                                .replace(/</g, '&lt;')
+                                .replace(/>/g, '&gt;')
+                                .replace(/"/g, '&quot;')
+                                .replace(/'/g, '&#039;')
+                            }
                         </p>
                     </div>
 
                     <small class="text-gray-500">
-                        Responded: ${escapeHTML(item.adopter_responded_at || 'Date unavailable')}
+                        Responded: ${item.adopter_responded_at || 'Date unavailable'}
                     </small>
                 </div>
             `;
