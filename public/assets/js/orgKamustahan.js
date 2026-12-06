@@ -719,14 +719,24 @@ async function openUpdateModal(item) {
             `;
         } else if (isDeclinedByAdopter) {
             returnStatusHTML = `
-                <div class="flex flex-col gap-1">
+                <div class="flex flex-col gap-2">
                     <span class="px-3 py-2 rounded-xl text-sm font-semibold"
                         style="background-color:#fef2f2; color:#b91c1c;">
                         <i class="fa-solid fa-circle-xmark mr-1"></i>
                         Declined by Adopter
                     </span>
+
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                        <p class="text-xs font-semibold text-gray-600 mb-1">
+                            Adopter's Explanation
+                        </p>
+                        <p class="text-sm text-gray-700 whitespace-pre-wrap">
+                            ${escapeHTML(item.adopter_response || 'No explanation provided.')}
+                        </p>
+                    </div>
+
                     <small class="text-gray-500">
-                        Responded: ${item.adopter_responded_at || 'Date unavailable'}
+                        Responded: ${escapeHTML(item.adopter_responded_at || 'Date unavailable')}
                     </small>
                 </div>
             `;
